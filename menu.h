@@ -1,89 +1,87 @@
 #ifndef ADC9D8F9_C29B_4623_8407_8DE33F28F7F6
 #define ADC9D8F9_C29B_4623_8407_8DE33F28F7F6
 
-typedef struct __MENU_UNIT_STRUCT MenuUnit;
+#define _Extern_C_Start \
+    extern "C"          \
+    {
+
+#define _Extern_C_End }
+
+#ifdef __cplusplus
+_Extern_C_Start
+#endif
+
+#ifdef __C51__
+    typedef unsigned char uint8_t;
+typedef unsigned int uint16_t;
+typedef unsigned long long uint32_t;
+
+typedef signed char int8_t;
+typedef signed int int16_t;
+typedef signed long long int32_t;
+typedef void (*menuKeyTriggeredCbk_t)(uint8_t, void *) reentrant;
+// typedef (*menuApi_print_t)(char *str, uint8_t strLen, uint8_t isFocus) reentrant;
+typedef void (*menuApi_print_t)(char *str, uint8_t isFocus) reentrant;
+typedef void (*menuApi_clear_t)(void) reentrant;
+#else
+#include "stdint.h"
+typedef void (*menuKeyTriggeredCbk_t)(uint8_t, void *);
+// typedef (*menuApi_print_t)(char *str, uint8_t strLen, uint8_t isFocus);
+typedef void (*menuApi_print_t)(char *str, uint8_t isFocus);
+typedef void (*menuApi_clear_t)(void);
+#endif
+
+typedef struct __MENU_UNIT_STRUCT MenuUnit_t;
 struct __MENU_UNIT_STRUCT
 {
     char *caption;
-    union
-    {
-        void (*left)(void);
-        unsigned int id;
-    };
-    union
-    {
-        void (*mid)(void);
-        MenuUnit *nextMenu;
-        int *val;
-    };
-    union
-    {
-        void (*right)(void);
-        // char *varName;
-    };
+    void *arg;
+    menuKeyTriggeredCbk_t keyCbk;
 };
 
-struct __menuChainNode
-{
-    MenuUnit *val;
-    struct __menuChainNode *next;
-};
+
+#define MenuDisplayLineMax 0xff
+#define MenuIsFocus 1
+#define MenuNotFocus 0
 
 typedef struct
 {
-    unsigned int maxDisplayLine;
-    unsigned int currentFocusLine;
-    struct __menuChainNode *__node;
-    void (*print)(char *);
-    void (*printFocus)(char *);
-    void (*screenClear)(void);
-} menuCore;
+    uint8_t maxDisplayLine;
+    uint8_t currentFocusLine;
+    uint8_t stackBufLen;
+    uint8_t stackBufIdx;
+    MenuUnit_t **stackBuf;
+    // struct __menuChainNode *__node;
+    menuApi_print_t print;
+    menuApi_clear_t screenClear;
+} menuHandle_t;
 
-#define __Menu_Variable_Max 10
-// extern MenuUnit menuVariablePage[__Menu_Variable_Max];
+typedef struct
+{
+    uint8_t maxDisplayLine;
+    uint16_t stackBufLen;
+    uint8_t *stackBuf;
+    menuApi_print_t print;
+    menuApi_clear_t screenClear;
+    MenuUnit_t *entry;
+} menuCfg_t;
 
-void menuInit(menuCore *core, MenuUnit *m, unsigned int maxDisplayLine);
+void menuInit(menuHandle_t *handle, menuCfg_t *cfg);
 
-void menuShow(menuCore *core);
-void menuGotoNewPage(menuCore *core, MenuUnit *m);
-void menuGoBack(menuCore *core);
+void menuRefresh(menuHandle_t *handle);
+void menuGotoNewPage(menuHandle_t *handle, MenuUnit_t *m);
+void menuGoBack(menuHandle_t *handle);
 
-void menuUp(menuCore *core);
-void menuDown(menuCore *core);
+void menuUp(menuHandle_t *handle);
+void menuDown(menuHandle_t *handle);
+void menuKeyTriggeredHandle(menuHandle_t *handle, uint8_t keyId);
 
-void menuLeft(menuCore *core);
-void menuMid(menuCore *core);
-void menuRight(menuCore *core);
+#define MenuEnd \
+    {           \
+        NULL, NULL, NULL}
 
-#define __Menu_Id_Go_Back 1
-#define __Menu_Id_Go_To_Next 2
-#define __Menu_Id_Variable 3
-#define __Menu_Id_End 4
+#ifdef __cplusplus
+_Extern_C_End
+#endif
 
-#define MenuGoBackUnit                           \
-    {                                            \
-        "go back", __Menu_Id_Go_Back, NULL, NULL \
-    }
-
-#define MenuGoToNextUnit(_menuUnit, _menuName)           \
-    {                                                    \
-        _menuName, __Menu_Id_Go_To_Next, _menuUnit, NULL \
-    }
-
-// #define MenuVariable(varAddress) {}
-
-#define MenuEnd                                \
-    {                                          \
-        NULL, __Menu_Id_End, NULL, NULL \
-    }
-
-#define MenuSameOptionUnit(_menuName, _menuCallback)           \
-    {                                                          \
-        _menuName, _menuCallback, _menuCallback, _menuCallback \
-    }
-
-#define MenuNormalUnit(_menuName, _menuCallback1, _menuCallback2, _menuCallback3) \
-    {                                                                             \
-        _menuName, _menuCallback1, _menuCallback2, _menuCallback3                 \
-    }
 #endif /* ADC9D8F9_C29B_4623_8407_8DE33F28F7F6 */

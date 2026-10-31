@@ -2,50 +2,84 @@
 #include "menu.h"
 #include "stdio.h"
 #include "conio.h"
-MenuUnit fooMenu[] = {
-    {"foo menu name 1", NULL, NULL, NULL},
-    {"foo menu name 2", NULL, NULL, NULL},
-    {"foo menu name 3", NULL, NULL, NULL},
-    {"foo menu name 4", NULL, NULL, NULL},
-    {"foo menu name 5", NULL, NULL, NULL},
-    MenuGoToNextUnit(fooMenu, "enter yourself"),
-    MenuGoBackUnit,
+
+#define AppKeyId_Left 0
+#define AppKeyId_Right 1
+#define AppKeyId_Enter 2
+#define AppKeyId_Space 3
+
+menuHandle_t menu;
+#define AppBufLen 128
+uint8_t appBuf[AppBufLen];
+
+const char *keyName[] = {
+    "left", "right", "enter", "space"};
+
+typedef struct
+{
+    char cap[8];
+    int val;
+} intVal_t;
+intVal_t intValA = {{0}, 100};
+
+void pcKeyCbk(uint8_t id, void *arg)
+{
+    (void)arg;
+    if (id >= 4)
+        return;
+    system("cls");
+    printf("you pressed the %s key!\n", keyName[id]);
+    printf("up or down to back to the menu");
+}
+
+void pcGo2Next(uint8_t id, void *arg)
+{
+    (void)id;
+    menuGotoNewPage(&menu, (MenuUnit_t *)arg);
+}
+
+void pcGoBack(uint8_t id, void *arg)
+{
+    (void)id;
+    (void)arg;
+    menuGoBack(&menu);
+}
+
+void pcValModifyInt(uint8_t id, void *arg)
+{
+    if (AppKeyId_Left == id)
+        ((intVal_t *)arg)->val--;
+    else if (AppKeyId_Right == id)
+        ((intVal_t *)arg)->val++;
+    sprintf(((intVal_t *)arg)->cap, "%d", ((intVal_t *)arg)->val);
+    menuRefresh(&menu);
+}
+
+MenuUnit_t fooMenu[] = {
+    {.caption = "foo menu name 1", .keyCbk = NULL, .arg = NULL},
+    {.caption = "foo menu name 2", .keyCbk = NULL, .arg = NULL},
+    {.caption = "foo menu name 3", .keyCbk = NULL, .arg = NULL},
+    {.caption = "foo menu name 4", .keyCbk = NULL, .arg = NULL},
+    {.caption = "foo menu name 5", .keyCbk = NULL, .arg = NULL},
+    {.caption = "enter yourself", .keyCbk = pcGo2Next, .arg = fooMenu},
+    {.caption = "go back", .keyCbk = pcGoBack, .arg = NULL},
     MenuEnd};
 
-void pcLeft(void)
-{
-    system("cls");
-    printf("you pressed the left key!\n");
-    printf("up or down to back to the menu");
-}
-void pcRight(void)
-{
-    system("cls");
-    printf("you pressed the Right key!\n");
-    printf("up or down to back to the menu");
-}
-void pcMid(void)
-{
-    system("cls");
-    printf("you pressed the Enter key!\n");
-    printf("up or down to back to the menu");
-}
+// int a = 100;
 
-int a = 100;
-MenuUnit mainMenu[] = {
-    {.caption = "aaa", .left = pcLeft, .right = pcRight, .mid = pcMid},
-    MenuGoToNextUnit(fooMenu, "just a new menu"),
-    {.caption = "ccc", .left = NULL, .mid = NULL, .right = NULL},
-    {.caption = "value of 'a'", .id = __Menu_Id_Variable, .val = &a},
+MenuUnit_t mainMenu[] = {
+    {.caption = "aaa", .keyCbk = pcKeyCbk},
+    {.caption = "just a new menu", .keyCbk = pcGo2Next, .arg = fooMenu},
+    {.caption = "ccc", .keyCbk = NULL},
+    {.caption = intValA.cap, .keyCbk = pcValModifyInt, .arg = &intValA},
     MenuEnd};
 
-void pcPrintCaption(char *s)
+void pcPrintCaption(char *s, uint8_t isFocus)
 {
-    printf("  %s\n", s);
-}
-void pcPrintFocus(char *s)
-{
-    printf(">>%s\n", s);
+    if (isFocus)
+        printf(">>%s\n", s);
+    else
+        printf("  %s\n", s);
 }
 void pcClear(void)
 {
@@ -54,19 +88,25 @@ void pcClear(void)
 
 int main(int argc, char const *argv[])
 {
-    menuCore menu;
-    menu.print = pcPrintCaption;
-    menu.printFocus = pcPrintFocus;
-    menu.screenClear = pcClear;
-
-    menuInit(&menu, mainMenu, 5);
+    {
+        menuCfg_t cfg;
+        cfg.print = pcPrintCaption;
+        cfg.screenClear = pcClear;
+        cfg.entry = mainMenu;
+        cfg.maxDisplayLine = 4;
+        cfg.stackBuf = appBuf;
+        cfg.stackBufLen = AppBufLen;
+        // printf("init start\r\n");
+        menuInit(&menu, &cfg);
+        // printf("init ok\r\n");
+    }
 
     int ch;
     while ((ch = _getch()) != 0x1B) /* Press ESC to quit... */
     {
         if (ch == 13) // enter
         {
-            menuMid(&menu);
+            menuKeyTriggeredHandle(&menu, AppKeyId_Enter);
             continue;
         }
         ch = _getch();
@@ -79,10 +119,10 @@ int main(int argc, char const *argv[])
             menuDown(&menu);
             break;
         case 75: // arrow Left
-            menuLeft(&menu);
+            menuKeyTriggeredHandle(&menu, AppKeyId_Left);
             break;
         case 77: // arrow Right
-            menuRight(&menu);
+            menuKeyTriggeredHandle(&menu, AppKeyId_Right);
             break;
         default:
             break;

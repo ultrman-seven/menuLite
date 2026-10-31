@@ -1,189 +1,159 @@
 #include "menu.h"
-#include "stdlib.h"
+#include "string.h"
 #include "stdio.h"
 
-// stack
+typedef MenuUnit_t *MenuUnitPtr_t;
 
-// stack push
-inline static void __MenuPush(menuCore *core, MenuUnit *__menu_val)
+/// @brief 压栈
+/// @param handle
+/// @param menuPtr
+/// @return 0:成功 1:失败
+inline static uint8_t __MenuPush(menuHandle_t *handle, MenuUnitPtr_t *menuPtr)
 {
-    struct __menuChainNode *nd = (struct __menuChainNode *)malloc(sizeof(struct __menuChainNode));
-    nd->next = core->__node;
-    core->__node = nd;
-    core->__node->val = __menu_val;
-}
-// stack pop
-inline static MenuUnit *__MenuPop(menuCore *core)
-{
-    struct __menuChainNode *nd = core->__node;
-    MenuUnit *val = NULL;
-
-    if (nd != NULL)
+    if (handle->stackBufIdx < (handle->stackBufLen))
     {
-        val = nd->val;
-        core->__node = nd->next;
-        free(nd);
+        // memcpy(handle->stackBuf + ((handle->stackBufIdx)), menuPtr, sizeof(MenuUnitPtr_t));
+        handle->stackBuf[handle->stackBufIdx] = *menuPtr;
+        handle->stackBufIdx++;
+        return 0;
     }
-
-    return val;
+    return 1;
 }
 
-// stack top
-inline static MenuUnit *__MenuTop(menuCore *core)
+/// @brief 弹出
+/// @param handle
+/// @param menuBuf
+/// @return 0:成功 1:失败
+// inline static uint8_t __MenuPop(menuHandle_t *handle, MenuUnitPtr_t *menuBuf)
+inline static uint8_t __MenuPop(menuHandle_t *handle)
 {
-    if (core->__node != NULL)
-        return core->__node->val;
+    if (handle->stackBufIdx)
+    {
+        handle->stackBufIdx--;
+        return 0;
+    }
+    return 1;
 }
 
-void menuInit(menuCore *core, MenuUnit *m, unsigned int maxDisplayLine)
+inline static uint8_t __MenuGetAndPop(menuHandle_t *handle, MenuUnitPtr_t *menuBuf)
 {
-    core->maxDisplayLine = maxDisplayLine;
-    core->currentFocusLine = 0;
-    core->__node = NULL;
-    menuGotoNewPage(core, m);
+    if (handle->stackBufIdx)
+    {
+        // memcpy(menuBuf, handle->stackBuf + ((handle->stackBufIdx)), sizeof(MenuUnitPtr_t));
+        handle->stackBufIdx--;
+        *menuBuf = handle->stackBuf[handle->stackBufIdx];
+        return 0;
+    }
+    return 1;
 }
 
-char __MenuStr[64];
-void menuShow(menuCore *core)
+/// @brief 查看栈顶
+/// @param handle
+/// @param menuBuf
+/// @return  0:成功 1:失败
+inline static uint8_t __MenuTop(menuHandle_t *handle, MenuUnitPtr_t *menuBuf)
 {
-    MenuUnit *m = __MenuTop(core);
+    if (handle->stackBufIdx)
+    {
+        // memcpy(menuBuf, handle->stackBuf + ((handle->stackBufIdx)), sizeof(MenuUnitPtr_t));
+        *menuBuf = handle->stackBuf[handle->stackBufIdx - 1];
+        return 0;
+    }
+    return 1;
+}
+
+void menuInit(menuHandle_t *handle, menuCfg_t *cfg)
+{
+    handle->maxDisplayLine = cfg->maxDisplayLine;
+    handle->currentFocusLine = 0;
+    handle->print = cfg->print;
+    handle->screenClear = cfg->screenClear;
+    handle->stackBuf = (MenuUnit_t **)(cfg->stackBuf);
+    handle->stackBufLen = cfg->stackBufLen / sizeof(MenuUnitPtr_t);
+    handle->stackBufIdx = 0;
+
+    menuGotoNewPage(handle, cfg->entry);
+}
+
+void menuRefresh(menuHandle_t *handle)
+{
+    MenuUnitPtr_t m;
     unsigned short lineCnt = 0;
     char *s;
-    core->screenClear();
+    if (__MenuTop(handle, &m))
+        return;
+    handle->screenClear();
 
-    if (core->currentFocusLine < core->maxDisplayLine)
+    if (handle->currentFocusLine < handle->maxDisplayLine)
     {
-        while (m->id != __Menu_Id_End)
+        while (m->caption != NULL)
         {
-            if (m->id == __Menu_Id_Variable)
-            {
-                sprintf(__MenuStr, "%s : %d", m->caption, *(m->val));
-                s = __MenuStr;
-            }
+            s = m->caption;
+            if (lineCnt == handle->currentFocusLine)
+                handle->print(s, MenuIsFocus);
             else
-                s = m->caption;
-            if (lineCnt++ == core->currentFocusLine)
-                core->printFocus(s);
-            else
-                core->print(s);
+                handle->print(s, MenuNotFocus);
+            lineCnt++;
             m++;
-            if (lineCnt == core->maxDisplayLine)
+            if (lineCnt == handle->maxDisplayLine)
                 break;
         }
     }
     else
     {
-        lineCnt = core->currentFocusLine - core->maxDisplayLine + 1;
-        while (lineCnt < core->currentFocusLine)
+        lineCnt = handle->currentFocusLine - handle->maxDisplayLine + 1;
+        while (lineCnt < handle->currentFocusLine)
         {
-            if (m[lineCnt].id == __Menu_Id_Variable)
-            {
-                sprintf(__MenuStr, "%s:%d", m[lineCnt].caption, *(m[lineCnt].val));
-                s = __MenuStr;
-            }
-            else
-                s = m[lineCnt].caption;
-            core->print(s);
+            s = m[lineCnt].caption;
+            handle->print(s, MenuNotFocus);
             lineCnt++;
         }
-        if (m[core->currentFocusLine].id == __Menu_Id_Variable)
-        {
-            sprintf(__MenuStr, "%s:%d", m[core->currentFocusLine].caption, *(m[core->currentFocusLine].val));
-            s = __MenuStr;
-        }
-        else
-            s = m[lineCnt].caption;
-        core->printFocus(s);
+        s = m[lineCnt].caption;
+        handle->print(s, MenuIsFocus);
     }
 }
 
-void menuGotoNewPage(menuCore *core, MenuUnit *m)
+void menuGotoNewPage(menuHandle_t *handle, MenuUnit_t *m)
 {
-    __MenuPush(core, m);
-    core->currentFocusLine = 0;
-    menuShow(core);
+    __MenuPush(handle, &m);
+    handle->currentFocusLine = 0;
+    menuRefresh(handle);
 }
 
-void menuGoBack(menuCore *core)
+void menuGoBack(menuHandle_t *handle)
 {
-    __MenuPop(core);
-    core->currentFocusLine = 0;
-    menuShow(core);
+    __MenuPop(handle);
+    handle->currentFocusLine = 0;
+    menuRefresh(handle);
 }
 
-void menuUp(menuCore *core)
+void menuUp(menuHandle_t *handle)
 {
-    if (core->currentFocusLine)
+    if (handle->currentFocusLine)
     {
-        core->currentFocusLine--;
-        menuShow(core);
+        handle->currentFocusLine--;
+        menuRefresh(handle);
     }
 }
 
-void menuDown(menuCore *core)
+void menuDown(menuHandle_t *handle)
 {
-    MenuUnit *m = __MenuTop(core);
-    if (m[core->currentFocusLine + 1].caption != NULL)
+    MenuUnitPtr_t m;
+    if (__MenuTop(handle, &m))
+        return;
+    if (m[handle->currentFocusLine + 1].caption != NULL)
     {
-        core->currentFocusLine++;
-        menuShow(core);
+        handle->currentFocusLine++;
+        menuRefresh(handle);
     }
 }
 
-#define __Menu_LEFT 0
-#define __Menu_RIGHT 1
-#define __Menu_MID 2
-unsigned char static __MenuSpecialUnit(menuCore *core, MenuUnit *m, unsigned char MenuKey)
+void menuKeyTriggeredHandle(menuHandle_t *handle, uint8_t keyId)
 {
-    if (m->id == __Menu_Id_Go_Back)
-    {
-        menuGoBack(core);
-        return 0;
-    }
+    MenuUnitPtr_t m;
+    if (__MenuTop(handle, &m))
+        return;
 
-    if (m->id == __Menu_Id_Go_To_Next)
-    {
-        menuGotoNewPage(core, m->nextMenu);
-        return 0;
-    }
-    if (m->id == __Menu_Id_Variable)
-    {
-        if (MenuKey == __Menu_LEFT)
-            // sprintf(m->caption, "%s: %d", m->varName, --*(m->val));
-            --*(m->val);
-        else if (MenuKey == __Menu_RIGHT)
-            // sprintf(m->caption, "%s: %d", m->varName, ++*(m->val));
-            ++*(m->val);
-        menuShow(core);
-        return 0;
-    }
-
-    // else if ()
-    // {
-    // }
-    return 1;
-}
-
-void menuLeft(menuCore *core)
-{
-    MenuUnit *m = __MenuTop(core);
-
-    if (__MenuSpecialUnit(core, m + core->currentFocusLine, __Menu_LEFT))
-        if (m[core->currentFocusLine].left != NULL)
-            m[core->currentFocusLine].left();
-}
-void menuRight(menuCore *core)
-{
-    MenuUnit *m = __MenuTop(core);
-
-    if (__MenuSpecialUnit(core, m + core->currentFocusLine, __Menu_RIGHT))
-        if (m[core->currentFocusLine].right != NULL)
-            m[core->currentFocusLine].right();
-}
-void menuMid(menuCore *core)
-{
-    MenuUnit *m = __MenuTop(core);
-    if (__MenuSpecialUnit(core, m + core->currentFocusLine, __Menu_MID))
-        if (m[core->currentFocusLine].mid != NULL)
-            m[core->currentFocusLine].mid();
+    if (m[handle->currentFocusLine].keyCbk != NULL)
+        m[handle->currentFocusLine].keyCbk(keyId, m[handle->currentFocusLine].arg);
 }
