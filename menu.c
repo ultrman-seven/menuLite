@@ -80,8 +80,10 @@ MenuErrCode_t menuInit(menuHandle_t *handle, menuCfg_t *cfg)
 {
     MenuParamCheckNull(handle);
     MenuParamCheckNull(cfg);
-    MenuParamCheckNull(cfg->entry);
+    // MenuParamCheckNull(cfg->entry);
     MenuParamCheckNull(cfg->stackBuf);
+    MenuParamCheckNull(cfg->printAsync);
+    MenuParamCheckNull(cfg->screenClearAsync);
 
     handle->maxDisplayLine = cfg->maxDisplayLine;
     handle->currentFocusLine = 0;
@@ -94,7 +96,9 @@ MenuErrCode_t menuInit(menuHandle_t *handle, menuCfg_t *cfg)
     handle->flags.fsm = MenuFsm_Idle;
     handle->flags.isBusy = 0;
 
-    return menuGotoNewPage(handle, cfg->entry);
+    if (cfg->entry)
+        return menuGotoNewPage(handle, cfg->entry);
+    return MenuErrCode_Success;
 }
 
 static void _menuPrintCbk(void *arg) { ((menuHandle_t *)arg)->flags.isBusy = 0; }
