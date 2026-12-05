@@ -38,9 +38,10 @@ typedef void (*menuApi_clear_t)(menuCallback_t cbk, void *arg);
 typedef struct __MENU_UNIT_STRUCT MenuUnit_t;
 struct __MENU_UNIT_STRUCT
 {
-    const char *caption;
-    void *arg;
-    menuKeyTriggeredCbk_t keyCbk;
+    // const char *caption;
+    char const *const caption;
+    void *const arg;
+    menuKeyTriggeredCbk_t const keyCbk;
 };
 
 // #define MenuDisplayLineMax 0xff
@@ -100,7 +101,7 @@ void menuLoop(menuHandle_t *handle);
 uint8_t menuIsIdle(menuHandle_t *menuHandle_t);
 
 MenuErrCode_t menuRefresh(menuHandle_t *handle);
-MenuErrCode_t menuGotoNewPage(menuHandle_t *handle,const MenuUnit_t *m);
+MenuErrCode_t menuGotoNewPage(menuHandle_t *handle, const MenuUnit_t *m);
 MenuErrCode_t menuGoBack(menuHandle_t *handle);
 
 MenuErrCode_t menuUp(menuHandle_t *handle);
