@@ -35,14 +35,14 @@ typedef void (*menuApi_print_t)(const char *str, uint8_t isFocus, menuCallback_t
 typedef void (*menuApi_clear_t)(menuCallback_t cbk, void *arg);
 #endif
 
-typedef struct __MENU_UNIT_STRUCT MenuUnit_t;
-struct __MENU_UNIT_STRUCT
+// typedef struct __MENU_UNIT_STRUCT MenuUnit_t;
+typedef struct __MENU_UNIT_STRUCT
 {
     // const char *caption;
     char const *const caption;
     void *const arg;
     menuKeyTriggeredCbk_t const keyCbk;
-};
+}MenuUnit_t;
 
 // #define MenuDisplayLineMax 0xff
 #define MenuIsFocus 1
